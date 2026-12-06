@@ -32,6 +32,28 @@ function json(body: unknown, status: number) {
   });
 }
 
+function describeUpstreamError(error: unknown): string {
+  if (error instanceof Error) {
+    const cause = (error as Error & { cause?: unknown }).cause;
+    if (cause instanceof Error) {
+      const causeCode = (cause as Error & { code?: string }).code;
+      if (causeCode) {
+        return `${causeCode}: ${cause.message}`;
+      }
+      return cause.message;
+    }
+
+    const code = (error as Error & { code?: string }).code;
+    if (code) {
+      return `${code}: ${error.message}`;
+    }
+
+    return error.message;
+  }
+
+  return String(error);
+}
+
 async function proxy(request: Request) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/supabase/, "");
@@ -63,7 +85,7 @@ async function proxy(request: Request) {
     return json(
       {
         error: "upstream_fetch_failed",
-        detail: error instanceof Error ? error.message : String(error),
+        message: `upstream_fetch_failed: ${describeUpstreamError(error)}`,
       },
       502
     );
