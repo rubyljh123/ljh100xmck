@@ -12,6 +12,13 @@ export function createClient(): SupabaseBrowserClient {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+  console.log(
+    "[supabase client] NEXT_PUBLIC_SUPABASE_URL:",
+    supabaseUrl,
+    "| anonKey present:",
+    Boolean(supabaseAnonKey)
+  );
+
   if (!supabaseUrl || !supabaseAnonKey) {
     throw new Error(
       `Missing Supabase environment variables (url=${Boolean(

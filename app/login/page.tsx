@@ -33,6 +33,21 @@ function formatError(error: ErrorDetails): string {
     error.message && `message=${error.message}`,
   ].filter(Boolean);
 
+  const isNetworkFailure =
+    error.status === 0 ||
+    (error.status == null && error.message === "Failed to fetch");
+
+  if (isNetworkFailure) {
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    parts.push(`offline=${offline}`);
+
+    return `${parts.join(" | ")} — the request did not reach Supabase. ${
+      offline
+        ? "You appear to be offline."
+        : "Check the Supabase URL, project status, and network reachability."
+    }`;
+  }
+
   return parts.join(" | ") || "Unknown error";
 }
 
@@ -72,6 +87,7 @@ export default function LoginPage() {
           status: details.status,
           code: details.code,
           message: details.message,
+          offline: typeof navigator !== "undefined" && navigator.onLine === false,
         });
         setMessage(formatError(details));
         return;
@@ -85,6 +101,7 @@ export default function LoginPage() {
         status: details.status,
         code: details.code,
         message: details.message,
+        offline: typeof navigator !== "undefined" && navigator.onLine === false,
       });
       setMessage(formatError(details));
     } finally {
@@ -107,6 +124,7 @@ export default function LoginPage() {
           status: details.status,
           code: details.code,
           message: details.message,
+          offline: typeof navigator !== "undefined" && navigator.onLine === false,
         });
         setMessage(formatError(details));
         return;
@@ -124,6 +142,7 @@ export default function LoginPage() {
         status: details.status,
         code: details.code,
         message: details.message,
+        offline: typeof navigator !== "undefined" && navigator.onLine === false,
       });
       setMessage(formatError(details));
     } finally {
