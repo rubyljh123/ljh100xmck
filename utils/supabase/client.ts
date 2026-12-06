@@ -4,6 +4,31 @@ type SupabaseBrowserClient = ReturnType<typeof createBrowserClient>;
 
 let browserClient: SupabaseBrowserClient | null = null;
 
+const PROXY_PREFIX = "/api/supabase";
+
+function createRewritingFetch(supabaseUrl: string): typeof fetch {
+  return (input, init) => {
+    let currentUrl: string;
+    let body = init?.body;
+
+    if (typeof input === "string") {
+      currentUrl = input;
+    } else if (input instanceof URL) {
+      currentUrl = input.href;
+    } else {
+      currentUrl = input.url;
+      body = body ?? input.body;
+    }
+
+    if (currentUrl.startsWith(supabaseUrl)) {
+      const rewritten = `${PROXY_PREFIX}${currentUrl.slice(supabaseUrl.length)}`;
+      return fetch(rewritten, { ...init, body });
+    }
+
+    return fetch(input, init);
+  };
+}
+
 export function createClient(): SupabaseBrowserClient {
   if (browserClient) {
     return browserClient;
@@ -15,6 +40,8 @@ export function createClient(): SupabaseBrowserClient {
   console.log(
     "[supabase client] NEXT_PUBLIC_SUPABASE_URL:",
     supabaseUrl,
+    "| proxy:",
+    PROXY_PREFIX,
     "| anonKey present:",
     Boolean(supabaseAnonKey)
   );
@@ -27,6 +54,10 @@ export function createClient(): SupabaseBrowserClient {
     );
   }
 
-  browserClient = createBrowserClient(supabaseUrl, supabaseAnonKey);
+  browserClient = createBrowserClient(supabaseUrl, supabaseAnonKey, {
+    global: {
+      fetch: createRewritingFetch(supabaseUrl),
+    },
+  });
   return browserClient;
 }
