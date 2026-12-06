@@ -3,8 +3,40 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 
+type ErrorDetails = {
+  name?: string;
+  message?: string;
+  status?: number;
+  code?: string;
+};
+
+function toErrorDetails(error: unknown): ErrorDetails {
+  if (error instanceof Error) {
+    const status = (error as Error & { status?: number }).status;
+    const code = (error as Error & { code?: string }).code;
+    return {
+      name: error.name,
+      message: error.message,
+      status,
+      code,
+    };
+  }
+
+  return { message: String(error) };
+}
+
+function formatError(error: ErrorDetails): string {
+  const parts = [
+    error.name && `name=${error.name}`,
+    error.status != null && `status=${error.status}`,
+    error.code && `code=${error.code}`,
+    error.message && `message=${error.message}`,
+  ].filter(Boolean);
+
+  return parts.join(" | ") || "Unknown error";
+}
+
 export default function LoginPage() {
-  const supabase = createClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -26,33 +58,77 @@ export default function LoginPage() {
     setPending("login");
     setMessage(null);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
 
-    setPending(null);
-    if (error) {
-      setMessage(error.message);
-      return;
+      if (error) {
+        const details = toErrorDetails(error);
+        console.error("[signInWithPassword]", {
+          name: details.name,
+          status: details.status,
+          code: details.code,
+          message: details.message,
+        });
+        setMessage(formatError(details));
+        return;
+      }
+
+      window.location.href = "/";
+    } catch (error) {
+      const details = toErrorDetails(error);
+      console.error("[signInWithPassword exception]", {
+        name: details.name,
+        status: details.status,
+        code: details.code,
+        message: details.message,
+      });
+      setMessage(formatError(details));
+    } finally {
+      setPending(null);
     }
-
-    window.location.href = "/";
   }
 
   async function handleSignUp() {
     setPending("signup");
     setMessage(null);
 
-    const { error } = await supabase.auth.signUp({ email, password });
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase.auth.signUp({ email, password });
 
-    setPending(null);
-    if (error) {
-      setMessage(error.message);
-      return;
+      if (error) {
+        const details = toErrorDetails(error);
+        console.error("[signUp]", {
+          name: details.name,
+          status: details.status,
+          code: details.code,
+          message: details.message,
+        });
+        setMessage(formatError(details));
+        return;
+      }
+
+      setMessage(
+        data.session
+          ? "Account created."
+          : "Check your email to confirm your account."
+      );
+    } catch (error) {
+      const details = toErrorDetails(error);
+      console.error("[signUp exception]", {
+        name: details.name,
+        status: details.status,
+        code: details.code,
+        message: details.message,
+      });
+      setMessage(formatError(details));
+    } finally {
+      setPending(null);
     }
-
-    setMessage("Check your email to confirm your account.");
   }
 
   return (
