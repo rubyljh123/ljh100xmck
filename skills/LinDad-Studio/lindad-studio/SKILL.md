@@ -22,3 +22,11 @@ description: 中文生活 Vlog 制作工作台。用户提供拍摄计划、素�
 - `mix 原声视频 旁白.wav` 根据旁白动态降低原声。`translate 原声视频` 用本地 Whisper 生成待复核英文 SRT。分开处理现场声和旁白，核对数字与人名。单一授权音色，默认 0.94 倍速。`captions 时间表.csv` 表头 `start,end,text`，秒数对应真实台词。剪映可用时建议新青年体 8 号，白字黑边，水平居中，距底 6%。宿主有剪映连接器且用户要求时再写入指定工程。
 - `cover 视频或照片 "短句一" "短句二" "短句三"` 输出三版 JPG。`shorts 视频 10 90` 从指定秒数输出竖版。`check 视频` 做技术检查。`review 数据.csv` 读取 YouTube Studio 导出数据。只将摘要发给对话模型。
 - 这台电脑已经安装原版工作台时可用 `desktop 工作台目录` 打开，声音克隆、Vision 抠图和平台连接器依赖该电脑已有配置。未安装时使用上述独立命令。检查实际输出、时长和未校对内容，再简短回复保存位置。
+
+## 可编辑工程
+
+每次剪辑交付视频和 `.lindad` 工程，保留源素材。用户要求人工修改时，支持本地窗口的设备可运行 `python scripts/editor.py "工程路径"`，省略路径可以新建。选中一行即可换镜头、调入点与时长、移动顺序、调整原声或旁白音量、修改字幕。点应用修改，再保存或另存为。无窗口时用以下命令。
+
+- `python scripts/studio.py project 镜头.csv --voice 旁白.wav --srt 英文.srt` 生成工程。旁白和字幕可省略，CSV 表头 `file,start,duration`，使用秒数。支持读取工作台选镜表。
+- 按用户要求修改工程副本的 JSON。`clips` 数组顺序即镜头顺序，每行 `file` 为绝对路径，`start` 为原片入点，`duration` 为时长，`gain` 为音量百分数。`voices` 的 start 是成片时间，文件从头播放。`captions` 有 start、duration 和 text。时间单位秒。视频改长短时按需同步移动后面的旁白和字幕，核对同轨重叠和片尾越界。
+- `python scripts/studio.py render 修改版.lindad` 导出新版 MP4、工程快照、原声剪辑和已添加的 WAV/SRT。字幕可开关。剪映需要另外导入独立素材。工作台工程依赖原片路径，只在用户本地保存。

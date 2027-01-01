@@ -78,6 +78,8 @@ def rough_cut(files,report):
         if not segments:raise ValueError('没有可用镜头，请查看选镜表。')
         (temp/'list.txt').write_text('\n'.join(segments))
         ff('-f','concat','-i','list.txt','-c','copy',folder/'顺序粗剪.mp4',cwd=temp)
+    from timeline import PROJECT, load, save
+    save(folder/PROJECT,load(folder/'选镜表.csv'))
     return folder
 
 

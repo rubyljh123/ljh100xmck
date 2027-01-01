@@ -40,36 +40,16 @@ def captions(path):
     return target
 
 
-def edit(table):
-    from production import ff, length, probe
-    folder=output('剪辑')
-    with tempfile.TemporaryDirectory(dir=folder) as work:
-        clips=[]
-        for row in read_table(table):
-            path=(table.parent/row['file']).resolve(strict=True)
-            start,duration=float(row['start']),float(row['duration'])
-            if not (start>=0 and duration>=0.1 and start+duration<=length(path)+.04):
-                raise ValueError(f'检查 {path.name} 的起点及时长')
-            name=f'{len(clips):05}.mp4'
-            audio='0:a:0' if 'Audio:' in probe(path) else '1:a:0'
-            ff('-ss',str(start),'-i',path,'-f','lavfi','-i','anullsrc=r=48000:cl=stereo',
-               '-map','0:v:0','-map',audio,'-map_metadata','-1','-t',str(duration),
-               '-vf','scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p',
-               '-c:v','libx264','-preset','veryfast','-crf','19','-c:a','aac','-ar','48000','-ac','2',name,cwd=work)
-            clips.append(f"file '{name}'")
-        (Path(work)/'list.txt').write_text('\n'.join(clips),encoding='ascii')
-        ff('-f','concat','-i','list.txt','-c','copy','-movflags','+faststart','video.mp4',cwd=work)
-        (Path(work)/'video.mp4').replace(folder/'video.mp4')
-    return folder
-
-
 def main():
     parser=argparse.ArgumentParser(description='LinDad Studio · 本地视频制作')
     tools=parser.add_subparsers(dest='cmd',required=True)
     tools.add_parser('doctor',help='检查本机环境')
-    for key in ('desktop','captions','review','rough','edit','mix','check','translate','shorts','cover'):
+    for key in ('project','render','desktop','captions','review','rough','edit','mix','check','translate','shorts','cover'):
         command=tools.add_parser(key)
         command.add_argument('path',type=Path)
+        if key=='project':
+            command.add_argument('--voice',type=Path)
+            command.add_argument('--srt',type=Path)
         if key=='mix':command.add_argument('wav',type=Path)
         if key=='shorts':command.add_argument('seconds',type=float,nargs='+')
         if key=='cover':command.add_argument('titles',nargs=3)
@@ -87,7 +67,18 @@ def main():
         from covers import make_covers
         return make_covers(path,args.titles)
     if not shutil.which('ffmpeg'):raise ValueError('请先配置 FFmpeg')
-    if args.cmd=='edit':return edit(path)
+    if args.cmd in ('project','edit','render'):
+        from timeline import PROJECT, load, render_project, save, voice, subtitles
+        data=load(path)
+        if args.cmd=='project':
+            if args.voice:data['voices']=[voice(args.voice)]
+            if args.srt:data['captions']=subtitles(args.srt)
+            folder=output('可编辑工程')
+            save(folder/PROJECT,data)
+            return folder
+        folder=render_project(data)
+        if args.cmd=='edit':(folder/'成片.mp4').rename(folder/'video.mp4')
+        return folder
     import production
     if args.cmd=='rough':
         files=sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() in ('.mov','.mp4','.m4v') and not p.name.startswith('.'))
